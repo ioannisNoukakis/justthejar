@@ -81,7 +81,7 @@ target "default" {
   }
 
   tags = [
-    "${REGISTRY}-java${java}-${variant}-${libc}:${VERSION}"
+    "${REGISTRY}:java${java}-${variant}-${libc}-${VERSION}"
   ]
 
   platforms = ["linux/amd64"]
