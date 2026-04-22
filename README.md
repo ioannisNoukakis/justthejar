@@ -16,19 +16,54 @@ Minimal Java runtime base image for running Spring Boot applications on **Alpine
 > Native dependencies you copy into the runtime image must be compatible with **musl**.  
 > If you need glibc-only binaries, use a glibc-based base image instead.
 
-## Build the image
+## Build the images
+
+All images are defined as a matrix in [`docker-bake.hcl`](./docker-bake.hcl) and built with **Docker Buildx Bake**.
+
+Build everything (all Java versions × all variants):
 
 ```bash
-docker build -t justthejar:0.0.0 .
+docker buildx bake
 ```
 
-(Optional) verify the runtime exists:
+Build a specific group (e.g. only `minimal` variants, or only Java 21):
 
 ```bash
-docker run --rm justthejar:0.0.0
+docker buildx bake minimal
+docker buildx bake java21
+```
+
+Build a single target:
+
+```bash
+docker buildx bake justthejar-java21-minimal
+```
+
+Override the registry or version at build time:
+
+```bash
+REGISTRY=myrepo VERSION=1.2.3 docker buildx bake
+```
+
+(Optional) verify a runtime image after building:
+
+```bash
+docker run --rm justthejar-java21-minimal:0.0.0
 ```
 
 The default entrypoint prints `java -version`.
+
+## Java executable location
+
+> [!IMPORTANT]
+> The path to the `java` binary differs between variants:
+>
+> | Variant | Java executable |
+> |---------|----------------|
+> | `minimal` (jlink) | `/opt/jre/bin/java` |
+> | `full` | `/opt/java/openjdk/bin/java` |
+>
+> Make sure your `ENTRYPOINT` / `CMD` uses the correct path for the variant you are basing your app image on.
 
 ## Run Spring apps with this image
 
@@ -45,7 +80,8 @@ For Spring Boot, this JVM arg is commonly enough when your app (or libraries) ne
 
 ## Example: app image with extra dependencies
 
-The pattern below installs native dependencies in an Alpine stage, then copies only required artifacts into your final app image built **from `justthejar`**.
+The pattern below installs native dependencies in an Alpine stage, then copies only required artifacts into your final
+app image built **from `justthejar`**.
 
 ```dockerfile
 ####################################################

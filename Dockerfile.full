@@ -1,0 +1,34 @@
+ARG BASE_IMAGE
+ARG LIBC_IMAGE
+
+# ── Stage 1: build the minimal JRE ───────────────────────────────────────────
+FROM ${BASE_IMAGE} AS builder
+
+# ── Stage 2: grab musl libc from Alpine ──────────────────────────────────────
+FROM ${LIBC_IMAGE} AS libc-provider
+
+# These are the only runtime libs the JVM actually needs under musl
+RUN apk add --no-cache \
+        musl \
+        libgcc \
+        libstdc++ \
+        zlib
+
+# ── Stage 3: assemble on scratch ─────────────────────────────────────────────
+FROM scratch
+
+# Non-root uid/gid — no useradd available on scratch, so we declare it directly
+# in /etc/passwd and /etc/group as minimal flat files
+COPY --from=builder /etc/passwd /etc/passwd
+COPY --from=builder /etc/group /etc/group
+COPY --from=builder /opt/java/openjdk /opt/java/openjdk
+# TLS trust store — needed for any outbound HTTPS calls
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+
+# musl + runtime libs (from /lib and /usr/lib on Alpine)
+COPY --from=libc-provider /lib/ /lib/
+COPY --from=libc-provider /usr/lib/ /usr/lib/
+
+USER nobody
+
+ENTRYPOINT ["/opt/java/openjdk/bin/java", "-version"]
