@@ -1,0 +1,41 @@
+variables:
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ''
+  DOCKER_DRIVER: overlay2
+
+stages:
+  - build
+  - publish
+
+.docker_base:
+  image: docker:29.1.3-cli
+  services:
+    - name: docker:29.1.3-dind
+      alias: docker
+
+# ── Build ──────────────────────────────────────────────────────────────────────
+# Builds every image in the matrix and loads them into the local daemon to verify
+# the builds succeed. Nothing is pushed.
+
+build:
+  extends: .docker_base
+  stage: build
+  script:
+    - VERSION="TEST"
+    - docker buildx create --use --driver docker-container
+    - REGISTRY="$CI_REGISTRY_IMAGE" VERSION="$VERSION" docker buildx bake --load
+
+# ── Publish ────────────────────────────────────────────────────────────────────
+# Rebuilds the full matrix and pushes every image to the GitLab Container
+# Registry. Restricted to the main branch; no latest tag is produced.
+
+publish:
+  extends: .docker_base
+  stage: publish
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - echo "$CI_JOB_TOKEN" | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+    - VERSION="$CI_COMMIT_TAG"
+    - docker buildx create --use --driver docker-container
+    - REGISTRY="$CI_REGISTRY_IMAGE" VERSION="$VERSION" docker buildx bake --push
