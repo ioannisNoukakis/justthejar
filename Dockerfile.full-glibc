@@ -1,18 +1,16 @@
 ARG BASE_IMAGE
 ARG LIBC_IMAGE
 
-# ── Stage 1: build the minimal JRE ───────────────────────────────────────────
+# ── Stage 1: full JDK (no jlink trimming) ────────────────────────────────────
 FROM ${BASE_IMAGE} AS builder
 
-# ── Stage 2: grab musl libc from Alpine ──────────────────────────────────────
+# ── Stage 2: grab glibc from Ubuntu ──────────────────────────────────────────
 FROM ${LIBC_IMAGE} AS libc-provider
 
-# These are the only runtime libs the JVM actually needs under musl
-RUN apk add --no-cache \
-        musl \
-        libgcc \
-        libstdc++ \
-        zlib
+# These are the only runtime libs the JVM actually needs under glibc
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libc6 \
+    && rm -rf /var/lib/apt/lists/*
 
 # ── Stage 3: assemble on scratch ─────────────────────────────────────────────
 FROM scratch
@@ -25,8 +23,10 @@ COPY --from=builder /opt/java/openjdk /opt/java/openjdk
 # TLS trust store — needed for any outbound HTTPS calls
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
-# musl + runtime libs (from /lib and /usr/lib on Alpine)
+# glibc + runtime libs (/lib64 is a symlink on Ubuntu; Docker dereferences it,
+# placing ld-linux-x86-64.so.2 at the path ELF binaries expect)
 COPY --from=libc-provider /lib/ /lib/
+COPY --from=libc-provider /lib64/ /lib64/
 COPY --from=libc-provider /usr/lib/ /usr/lib/
 
 USER nobody

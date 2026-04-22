@@ -1,0 +1,49 @@
+ARG BASE_IMAGE
+ARG LIBC_IMAGE
+
+# ── Stage 1: build the minimal JRE ───────────────────────────────────────────
+FROM ${BASE_IMAGE} AS jre-builder
+ARG JLINK_MODULES
+# Determine which modules (https://docs.oracle.com/en/java/javase/25/docs/api/index.html) your app actually needs:
+#   1. mvn dependency:copy-dependencies
+#   2. jdeps \
+       #  --ignore-missing-deps \
+       #  --print-module-deps \
+       #  --multi-release HIGHEST_JAVA_VERSION \
+       #  --class-path 'target/dependency/*' \
+       #  -recursive \
+       #  target/classes
+RUN $JAVA_HOME/bin/jlink \
+    --add-modules ${JLINK_MODULES} \
+    --strip-debug \
+    --no-man-pages \
+    --no-header-files \
+    --compress=2 \
+    --output /jre-minimal
+
+
+# ── Stage 2: grab musl libc from Alpine ──────────────────────────────────────
+FROM ${LIBC_IMAGE} AS libc-provider
+
+# These are the only runtime libs the JVM actually needs under musl
+RUN apk add --no-cache musl
+
+# ── Stage 3: assemble on scratch ─────────────────────────────────────────────
+FROM scratch
+
+# Non-root uid/gid — no useradd available on scratch, so we declare it directly
+# in /etc/passwd and /etc/group as minimal flat files
+COPY --from=jre-builder /etc/passwd /etc/passwd
+COPY --from=jre-builder /etc/group /etc/group
+# The trimmed JRE
+COPY --from=jre-builder /jre-minimal /opt/jre
+# TLS trust store — needed for any outbound HTTPS calls
+COPY --from=jre-builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+
+# musl + runtime libs (from /lib and /usr/lib on Alpine)
+COPY --from=libc-provider /lib/ /lib/
+COPY --from=libc-provider /usr/lib/ /usr/lib/
+
+USER nobody
+
+ENTRYPOINT ["/opt/jre/bin/java", "-version"]

@@ -16,9 +16,72 @@ Minimal Java runtime base image for running Spring Boot applications on **Alpine
 > Native dependencies you copy into the runtime image must be compatible with **musl**.  
 > If you need glibc-only binaries, use a glibc-based base image instead.
 
+## Cookbook
+
+### Finding the dependencies the jre needs
+
+#### Glibc-based images
+
+```bash
+ldd /opt/java/openjdk/bin/java \
+  | awk '{print $3}' \
+  | grep '^/' \
+  | xargs -I{} sh -c 'dpkg -S $(readlink -f {})'
+```
+
+#### Musl-based images
+
+```bash
+ldd /opt/java/openjdk/bin/java \
+  | awk '{print $3}' \
+  | grep '^/' \
+  | xargs -I{} sh -c 'apk info --who-owns $(readlink -f {})'
+```
+
+This lists the shared libraries required by the `java` binary in a glibc-based image, and the corresponding packages
+that provide them.
+
+### Finding what the debs download/install
+
+```bash
+curl -O https://archive.ubuntu.com/.../something.deb
+
+# List all contents (add grep '\.so' to filter shared libs)
+dpkg-deb -c something.deb | grep '\.so'
+```
+
 ## Build the images
 
 All images are defined as a matrix in [`docker-bake.hcl`](./docker-bake.hcl) and built with **Docker Buildx Bake**.
+
+### Using Make (recommended)
+
+A [`Makefile`](./Makefile) wraps the common workflows:
+
+| Target | Description |
+|--------|-------------|
+| `make all` | Build every image then run each one to verify the JVM loads *(default)* |
+| `make bake` | Build all images in the matrix |
+| `make test` | Run every built image and confirm `java -version` succeeds |
+
+```bash
+# Build + test everything
+make all
+
+# Build only
+make bake
+
+# Test only (images must already be built)
+make test
+
+# Override registry / version
+make all REGISTRY=myrepo VERSION=1.2.3
+
+# Test a single image
+make run/justthejar-java21-full-glibc
+```
+
+### Using Docker Buildx Bake directly
 
 Build everything (all Java versions × all variants):
 
