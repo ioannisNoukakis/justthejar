@@ -78,10 +78,10 @@ All images are defined as a matrix in [`docker-bake.hcl`](./docker-bake.hcl) and
 The full image name pattern is:
 
 ```
-justthejar-java<VERSION>-<VARIANT>-<LIBC>:<TAG>
+<REGISTRY>:java<JAVA_VERSION>-<VARIANT>-<LIBC>-<TAG>
 ```
 
-e.g. `justthejar-java21-minimal-musl:0.0.0` or `justthejar-java25-full-glibc:0.0.0`.
+e.g. `justthejar:java21-minimal-musl-0.0.0` or `justthejar:java25-full-glibc-0.0.0`.
 
 ### Using Make (recommended)
 
@@ -107,7 +107,7 @@ make test
 make all REGISTRY=myrepo VERSION=1.2.3
 
 # Test a single image
-make run/justthejar-java21-full-glibc
+make run/java21-full-glibc
 ```
 
 ### Using Docker Buildx Bake directly
@@ -134,8 +134,8 @@ REGISTRY=myrepo VERSION=1.2.3 docker buildx bake
 (Optional) verify a runtime image after building:
 
 ```bash
-docker run --rm justthejar-java21-minimal-musl:0.0.0
-docker run --rm justthejar-java21-minimal-glibc:0.0.0
+docker run --rm justthejar:java21-minimal-musl-0.0.0
+docker run --rm justthejar:java21-minimal-glibc-0.0.0
 ```
 
 The default entrypoint prints `java -version`.
@@ -191,7 +191,7 @@ RUN apk add --no-cache ffmpeg
 ####################################################
 # Runtime image (musl flavour)
 ####################################################
-FROM justthejar-java25-minimal-musl:0.0.0
+FROM justthejar:java25-minimal-musl-0.0.0
 
 WORKDIR /app
 
@@ -224,7 +224,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -r
 ####################################################
 # Runtime image (glibc flavour)
 ####################################################
-FROM justthejar-java25-minimal-glibc:0.0.0
+FROM justthejar:java25-minimal-glibc-0.0.0
 
 WORKDIR /app
 
