@@ -28,6 +28,7 @@ FROM ${LIBC_IMAGE} AS libc-provider
 # These are the only runtime libs the JVM actually needs under glibc
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libc6 \
+        ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # ── Stage 3: assemble on scratch ─────────────────────────────────────────────
@@ -41,6 +42,8 @@ COPY --from=jre-builder /etc/group /etc/group
 COPY --from=jre-builder /jre-minimal /opt/jre
 # TLS trust store — needed for any outbound HTTPS calls
 COPY --from=jre-builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+# We need this to have trusted CA certificates for openssl dependencies in native libs (Like Azure speech sdk)
+COPY --from=jre-builder /usr/lib/ssl /usr/lib/ssl
 
 # glibc + runtime libs (/lib64 is a symlink on Ubuntu; Docker dereferences it,
 # placing ld-linux-x86-64.so.2 at the path ELF binaries expect)
