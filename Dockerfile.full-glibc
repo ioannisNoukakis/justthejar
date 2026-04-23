@@ -29,12 +29,15 @@ COPY --from=libc-provider /etc/group.minimal  /etc/group
 # We need this to have trusted CA certificates for openssl dependencies in native libs (Like Azure speech sdk)
 COPY --from=libc-provider /usr/lib/ssl /usr/lib/ssl
 # Copy only the specific glibc runtime libs the JVM needs, rather than the whole /lib and /lib64 directories
+COPY --from=libc-provider /lib64/ld-linux-x86-64.so.2 /lib64/ld-linux-x86-64.so.2
 COPY --from=libc-provider /lib/x86_64-linux-gnu/libdl.so.2 /lib/x86_64-linux-gnu/libdl.so.2
 COPY --from=libc-provider /lib/x86_64-linux-gnu/libpthread.so.0 /lib/x86_64-linux-gnu/libpthread.so.0
 COPY --from=libc-provider /lib/x86_64-linux-gnu/librt.so.1 /lib/x86_64-linux-gnu/librt.so.1
 COPY --from=libc-provider /lib/x86_64-linux-gnu/libm.so.6 /lib/x86_64-linux-gnu/libm.so.6
 COPY --from=libc-provider /lib/x86_64-linux-gnu/libc.so.6 /lib/x86_64-linux-gnu/libc.so.6
-COPY --from=libc-provider /lib64/ld-linux-x86-64.so.2 /lib64/ld-linux-x86-64.so.2
+# Convinence dependencies:
+# Many native libraries link against libmvec for SIMD optimizations. Since we integrate with those, keep this lib.
+COPY --from=libc-provider /usr/lib/x86_64-linux-gnu/libmvec.so.1 /usr/lib/x86_64-linux-gnu/libmvec.so.1
 
 USER nobody
 
