@@ -10,20 +10,22 @@ FROM ${LIBC_IMAGE} AS libc-provider
 # These are the only runtime libs the JVM actually needs under musl
 RUN apk add --no-cache musl
 
+# Create minimal passwd/group with only nobody
+RUN echo "nobody:x:65534:65534:nobody:/nonexistent:/sbin/nologin" > /etc/passwd.minimal \
+ && echo "nobody:x:65534:"                             > /etc/group.minimal
+
 # ── Stage 3: assemble on scratch ─────────────────────────────────────────────
 FROM scratch
 
-# Non-root uid/gid — no useradd available on scratch, so we declare it directly
-# in /etc/passwd and /etc/group as minimal flat files
-COPY --from=builder /etc/passwd /etc/passwd
-COPY --from=builder /etc/group /etc/group
 COPY --from=builder /opt/java/openjdk /opt/java/openjdk
 # TLS trust store — needed for any outbound HTTPS calls
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
-# musl + runtime libs (from /lib and /usr/lib on Alpine)
-COPY --from=libc-provider /lib/ /lib/
-COPY --from=libc-provider /usr/lib/ /usr/lib/
+COPY --from=libc-provider /etc/passwd.minimal /etc/passwd
+COPY --from=libc-provider /etc/group.minimal  /etc/group
+# Copy the jvm runtime dependencies only
+COPY --from=libc-provider /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1
+COPY --from=libc-provider /lib/libc.musl-x86_64.so.1 /lib/libc.musl-x86_64.so.1
 
 USER nobody
 

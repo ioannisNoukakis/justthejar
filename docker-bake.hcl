@@ -53,7 +53,8 @@ variable "jre_config" {
   default = {
     "minimal" = {
       dockerfile       = "Dockerfile.jlink"
-      modules          = "java.base,java.compiler,java.desktop,java.instrument,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.security.sasl,java.sql,jdk.attach,jdk.jdi,jdk.jfr,jdk.management,jdk.net,jdk.unsupported"
+      # Check the modules here: https://docs.oracle.com/en/java/javase/25/docs/api/index.html
+      modules          = "java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.net.http,java.prefs,java.scripting,java.security.jgss,java.security.sasl,java.sql,jdk.jfr,jdk.unsupported"
     }
     "full" = {
       dockerfile       = "Dockerfile.full"

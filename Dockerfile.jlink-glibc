@@ -18,7 +18,7 @@ RUN $JAVA_HOME/bin/jlink \
     --strip-debug \
     --no-man-pages \
     --no-header-files \
-    --compress=2 \
+    --compress=zip-6 \
     --output /jre-minimal
 
 
@@ -31,25 +31,28 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+# Create minimal passwd/group with only nobody
+RUN echo "nobody:x:65534:65534:nobody:/nonexistent:/sbin/nologin" > /etc/passwd.minimal \
+ && echo "nobody:x:65534:"                             > /etc/group.minimal
+
 # ── Stage 3: assemble on scratch ─────────────────────────────────────────────
 FROM scratch
 
-# Non-root uid/gid — no useradd available on scratch, so we declare it directly
-# in /etc/passwd and /etc/group as minimal flat files
-COPY --from=jre-builder /etc/passwd /etc/passwd
-COPY --from=jre-builder /etc/group /etc/group
-# The trimmed JRE
 COPY --from=jre-builder /jre-minimal /opt/jre
 # TLS trust store — needed for any outbound HTTPS calls
 COPY --from=jre-builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-# We need this to have trusted CA certificates for openssl dependencies in native libs (Like Azure speech sdk)
-COPY --from=jre-builder /usr/lib/ssl /usr/lib/ssl
 
-# glibc + runtime libs (/lib64 is a symlink on Ubuntu; Docker dereferences it,
-# placing ld-linux-x86-64.so.2 at the path ELF binaries expect)
-COPY --from=libc-provider /lib/ /lib/
-COPY --from=libc-provider /lib64/ /lib64/
-COPY --from=libc-provider /usr/lib/ /usr/lib/
+COPY --from=libc-provider /etc/passwd.minimal /etc/passwd
+COPY --from=libc-provider /etc/group.minimal  /etc/group
+# We need this to have trusted CA certificates for openssl dependencies in native libs (Like Azure speech sdk)
+COPY --from=libc-provider /usr/lib/ssl /usr/lib/ssl
+# Copy only the specific glibc runtime libs the JVM needs, rather than the whole /lib and /lib64 directories
+COPY --from=libc-provider /lib/x86_64-linux-gnu/libdl.so.2 /lib/x86_64-linux-gnu/libdl.so.2
+COPY --from=libc-provider /lib/x86_64-linux-gnu/libpthread.so.0 /lib/x86_64-linux-gnu/libpthread.so.0
+COPY --from=libc-provider /lib/x86_64-linux-gnu/librt.so.1 /lib/x86_64-linux-gnu/librt.so.1
+COPY --from=libc-provider /lib/x86_64-linux-gnu/libm.so.6 /lib/x86_64-linux-gnu/libm.so.6
+COPY --from=libc-provider /lib/x86_64-linux-gnu/libc.so.6 /lib/x86_64-linux-gnu/libc.so.6
+COPY --from=libc-provider /lib64/ld-linux-x86-64.so.2 /lib64/ld-linux-x86-64.so.2
 
 USER nobody
 
